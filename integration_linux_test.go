@@ -259,10 +259,9 @@ func TestIntegrationFileListenerOK(t *testing.T) {
 		Port: unix.VMADDR_PORT_ANY,
 	})
 	if err != nil {
-		// Same problem with GitHub actions kernel, investigate.
 		switch err {
 		case unix.EADDRNOTAVAIL:
-			skipOldKernel(t)
+			skipNoLoopback(t)
 		default:
 			t.Fatalf("failed to bind: %v", err)
 		}
@@ -438,7 +437,7 @@ func newListener(t *testing.T) (*vsock.Listener, func()) {
 
 		switch serr.Err {
 		case unix.EADDRNOTAVAIL:
-			skipOldKernel(t)
+			skipNoLoopback(t)
 		default:
 			t.Fatalf("unexpected vsock listener system call error: %v", err)
 		}
@@ -451,17 +450,16 @@ func newListener(t *testing.T) (*vsock.Listener, func()) {
 	}
 }
 
-func skipOldKernel(t *testing.T) {
+func skipNoLoopback(t *testing.T) {
 	t.Helper()
 
-	// The kernel in use is to old to support Local binds, so this
-	// test must be skipped. Print an informative message.
+	// Binding to Local requires the vsock_loopback module.
 	var utsname unix.Utsname
 	if err := unix.Uname(&utsname); err != nil {
 		t.Fatalf("failed to get uname: %v", err)
 	}
 
-	t.Skipf("skipping, kernel %s is too old to support AF_VSOCK local binds",
+	t.Skipf("skipping, AF_VSOCK local binds unavailable on kernel %s, is the vsock_loopback module loaded?",
 		string(bytes.TrimRight(utsname.Release[:], "\x00")))
 }
 

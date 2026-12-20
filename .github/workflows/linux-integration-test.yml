@@ -33,6 +33,9 @@ jobs:
       - name: Load the vhost_vsock kernel module
         run: sudo modprobe vhost_vsock
 
+      - name: Load the vsock_loopback kernel module
+        run: sudo modprobe vsock_loopback
+
       - name: Change the permissions of /dev/vsock for integration tests
         run: sudo chmod 666 /dev/vsock
 
