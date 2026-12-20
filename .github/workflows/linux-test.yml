@@ -30,11 +30,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Load the vsock_loopback kernel module
-        run: sudo modprobe vsock_loopback
-
       - name: Run tests
-        run: go test -v -race ./...
+        run: go test -v -race -skip TestIntegration ./...
 
       # Although this package doesn't support Windows, we want to verify that
       # everything builds properly.

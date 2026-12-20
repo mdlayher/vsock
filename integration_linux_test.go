@@ -24,11 +24,13 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestIntegrationContextIDGuest(t *testing.T) {
-	if vsutil.IsHypervisor(t) {
-		t.Skip("skipping, machine is not a guest")
-	}
+// Integration tests are named after the machine they need:
+//
+//   - TestIntegrationGuest* must run inside a VM guest.
+//   - TestIntegrationHost* need a VM host with the vhost_vsock module.
+//   - TestIntegrationLocal* need the vsock_loopback module.
 
+func TestIntegrationGuestContextID(t *testing.T) {
 	cid, err := vsock.ContextID()
 	if err != nil {
 		t.Fatalf("failed to retrieve guest's context ID: %v", err)
@@ -36,14 +38,14 @@ func TestIntegrationContextIDGuest(t *testing.T) {
 
 	t.Logf("guest context ID: %d", cid)
 
-	// Guests should always have a context ID of 3 or more, since
-	// 0-2 are invalid or reserved.
-	if cid < 3 {
+	// Guests should always have a context ID of 3 or more, since 0-2 are
+	// invalid or reserved, and VMADDR_CID_ANY means none was assigned.
+	if cid < 3 || cid == unix.VMADDR_CID_ANY {
 		t.Fatalf("unexpected guest context ID: %d", cid)
 	}
 }
 
-func TestIntegrationContextIDHost(t *testing.T) {
+func TestIntegrationHostContextID(t *testing.T) {
 	if !vsutil.IsHypervisor(t) {
 		t.Skip("skipping, machine is not a hypervisor")
 	}
@@ -61,7 +63,7 @@ func TestIntegrationContextIDHost(t *testing.T) {
 	}
 }
 
-func TestIntegrationListenerUnblockAcceptTimeout(t *testing.T) {
+func TestIntegrationLocalListenerUnblockAcceptTimeout(t *testing.T) {
 	l, done := newListener(t)
 	defer done()
 
@@ -79,9 +81,7 @@ func TestIntegrationListenerUnblockAcceptTimeout(t *testing.T) {
 	}
 }
 
-func TestIntegrationConnShutdown(t *testing.T) {
-	vsutil.SkipHostIntegration(t)
-
+func TestIntegrationLocalConnShutdown(t *testing.T) {
 	// This functionality is proposed for inclusion in x/net/nettest, and should
 	// be removed from here if the proposal is accepted. See:
 	// https://github.com/golang/go/issues/31033.
@@ -160,9 +160,7 @@ func TestIntegrationConnShutdown(t *testing.T) {
 	}
 }
 
-func TestIntegrationConnSyscallConn(t *testing.T) {
-	vsutil.SkipHostIntegration(t)
-
+func TestIntegrationLocalConnSyscallConn(t *testing.T) {
 	mp := makeVSockPipe()
 
 	c, _, stop, err := mp()
@@ -202,7 +200,7 @@ func TestIntegrationConnSyscallConn(t *testing.T) {
 	}
 }
 
-func TestIntegrationConnDialNoListener(t *testing.T) {
+func TestIntegrationLocalConnDialNoListener(t *testing.T) {
 	// Dial out to vsock listeners which do not exist, and expect an immediate
 	// error rather than hanging. This mostly relies on changes to the
 	// underlying socket library, but we test it anyway to lock things in.
@@ -244,7 +242,7 @@ func TestIntegrationConnDialNoListener(t *testing.T) {
 	}
 }
 
-func TestIntegrationFileListenerOK(t *testing.T) {
+func TestIntegrationLocalFileListenerOK(t *testing.T) {
 	// Use raw system calls to set up the socket for FileListener. Although the
 	// socket library does the heavy lifting, we want to verify that this also
 	// works specifically for AF_VSOCK.
@@ -308,7 +306,7 @@ func TestIntegrationFileListenerOK(t *testing.T) {
 	}
 }
 
-func TestIntegrationFileListenerInvalid(t *testing.T) {
+func TestIntegrationLocalFileListenerInvalid(t *testing.T) {
 	// Same idea as the previous test, but intentionally create a TCP socket
 	// instead of a vsock so we can verify the library rejects the socket.
 	fd, err := unix.Socket(unix.AF_INET6, unix.SOCK_STREAM, 0)
@@ -355,17 +353,13 @@ func isBrokenPipe(err error) bool {
 	return nerr.Err == unix.EPIPE
 }
 
-func TestIntegrationNettestTestConn(t *testing.T) {
-	vsutil.SkipHostIntegration(t)
-
+func TestIntegrationLocalNettestTestConn(t *testing.T) {
 	nettest.TestConn(t, makeVSockPipe())
 }
 
 var cidRe = regexp.MustCompile(`\S+\((\d+)\)`)
 
-func TestIntegrationNettestTestListener(t *testing.T) {
-	vsutil.SkipHostIntegration(t)
-
+func TestIntegrationLocalNettestTestListener(t *testing.T) {
 	// This test uses the nettest.TestListener API which is being built in:
 	// https://go-review.googlesource.com/c/net/+/123056.
 	//
