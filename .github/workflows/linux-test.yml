@@ -30,6 +30,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Load the vsock_loopback kernel module
+        run: sudo modprobe vsock_loopback
+
       - name: Run tests
         run: go test -v -race ./...
 
