@@ -30,11 +30,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install QEMU and virtme-ng for guest integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 virtme-ng
+
       - name: Load the vhost_vsock kernel module
         run: sudo modprobe vhost_vsock
+
+      - name: Load the vsock_loopback kernel module
+        run: sudo modprobe vsock_loopback
 
       - name: Change the permissions of /dev/vsock for integration tests
         run: sudo chmod 666 /dev/vsock
 
+      - name: Build the integration test binary
+        run: go test -c -race -o "$RUNNER_TEMP/vsock.test" .
+
       - name: Run integration tests
-        run: go test -v -race -run TestIntegration ./...
+        run: |
+          "$RUNNER_TEMP/vsock.test" -test.v -test.run 'TestIntegration(Host|Local)'
+
+      # Boot the runner's kernel in a VM with a vsock device.
+      - name: Run guest integration tests
+        run: |
+          sudo vng -r --qemu-opts='-device vhost-vsock-pci,guest-cid=3' -- \
+            "$RUNNER_TEMP/vsock.test" -test.v -test.run TestIntegrationGuest

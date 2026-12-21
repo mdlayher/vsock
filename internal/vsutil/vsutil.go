@@ -43,13 +43,3 @@ func SkipDeviceError(t *testing.T, err error) {
 		t.Skipf("skipping, permission denied (try: 'chmod 666 /dev/vsock'): %v", err)
 	}
 }
-
-// SkipHostIntegration skips this test if this machine is a host and cannot
-// perform a given test.
-func SkipHostIntegration(t *testing.T) {
-	t.Helper()
-
-	if IsHypervisor(t) {
-		t.Skip("skipping, this integration test must be run in a guest")
-	}
-}
